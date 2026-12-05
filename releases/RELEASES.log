@@ -74,3 +74,4 @@ v1.0.69 | 2026-11-16 17:25:57 | be=923be10 fe=b9b03c5 | migration=CreateTicketSy
 v1.0.69-edge-nginx-1.30.7 | 2026-11-19 01:41:40 | edge=545db29 nginx=1.30.7 | zero-downtime swap via parallel container | manual
 v1.0.70 | 2026-11-19 06:21:36 | be=201f198 fe=8247671 | migration=CreateTicketSystemTables1796400000000 | scope=all | auto
 v1.0.71 | 2026-11-25 15:19:57 | be=61515bf fe=361a69f | migration=AddInvoiceItemChargeType1796700000100 | scope=all | auto
+v1.0.72 | 2026-12-05 08:58:38 | be=06f574d fe=1c84d78 | migration=AddInvoiceItemChargeType1796700000100 | scope=all | auto
