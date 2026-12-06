@@ -163,7 +163,7 @@ groups:
           - { refId: C, datasourceUid: __expr__, relativeTimeRange: { from: 0, to: 0 }, model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0] }, operator: { type: and }, query: { params: [C] }, reducer: { type: last, params: [] }, type: query }], datasource: { type: __expr__, uid: __expr__ } } }
         noDataState: OK
         execErrState: Error
-        for: 0s
+        for: 5m # ตอน boot gauge เป็น 0 จนด่านตรวจเสร็จ — กันดังทุก deploy
         annotations:
           summary: 'เวลาของระบบไม่ใช่ UTC — บิลตี 1 อาจออกผิดวัน'
           description: 'ด่านตรวจเวลาตอน boot พบว่าเซิร์ฟเวอร์ไม่ได้ใช้ UTC หรือการตรวจรอบล่าสุดล้ม — บิลตี 1 อาจออกผิดวัน · ดู log BootChecks ของ container api และตรวจ env TZ ใน compose ว่าตั้งเป็น UTC'
