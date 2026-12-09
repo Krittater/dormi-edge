@@ -106,7 +106,7 @@ upload_expect 200 "$API" /admin/platform-invoices/i1/payments
 upload_expect 413 "$API" /apartments/a1/files/extra
 upload_expect 413 "$API" /admin/platform-invoices/i1
 # rate limit ยังถูกใช้ครบทุกโซน (ไม่ใช่แค่ประกาศ)
-for zone in api_auth_login api_auth_other api_auth_line web_auth_pages landing_per_ip; do
+for zone in api_auth_login api_auth_other api_auth_line api_auth_line_write web_auth_pages landing_per_ip; do
   if docker exec "$RUN-edge" nginx -T 2>/dev/null | grep -Eq "^[[:space:]]*limit_req zone=$zone "; then
     echo "ok   limit_req zone=$zone ถูกใช้"
   else
@@ -129,6 +129,24 @@ hits=$(line_hits 40)
 if [[ "$hits" -eq 0 ]]; then echo "ok   /auth/line/start 40 ครั้งติดไม่โดน 429"; else echo "FAIL /auth/line/start 40 ครั้งโดน 429 $hits ครั้ง (ต้องหลวมกว่า backend)"; fail=1; fi
 hits=$(line_hits 200)
 if [[ "$hits" -gt 0 ]]; then echo "ok   /auth/line/start ถูก rate limit เมื่อ flood ($hits/200)"; else echo "FAIL /auth/line/start ไม่ถูก rate limit"; fail=1; fi
+# LINE ฝั่งเขียน/bcrypt: DELETE /auth/line/link + POST /auth/line/complete ถูกจำกัด (โซน api_auth_line_write) ·
+# GET /auth/line/link และ GET /auth/line/config ต้องไม่ถูกนับ (หน้าเว็บเรียกบ่อย)
+expect "200 api GET /auth/line/link" "$API" GET /auth/line/link
+expect "200 api DELETE /Auth/Line/Link/" "$API" DELETE /Auth/Line/Link/
+expect "200 api POST /auth/line/complete" "$API" POST /auth/line/complete
+flood_hits() { # <จำนวน> <method> <path> → จำนวน 429
+  docker exec "$RUN-edge" sh -c "for i in \$(seq 1 $1); do curl -sk -o /dev/null -w '%{http_code}\n' -X $2 --resolve $API:443:127.0.0.1 https://$API$3; done" | grep -c '^429$' || true
+}
+hits=$(flood_hits 100 GET /auth/line/link)
+if [[ "$hits" -eq 0 ]]; then echo "ok   GET /auth/line/link 100 ครั้งติดไม่โดน 429"; else echo "FAIL GET /auth/line/link โดน 429 $hits ครั้ง (ต้องไม่ถูกนับ)"; fail=1; fi
+hits=$(flood_hits 100 GET /auth/line/config)
+if [[ "$hits" -eq 0 ]]; then echo "ok   GET /auth/line/config 100 ครั้งติดไม่โดน 429"; else echo "FAIL GET /auth/line/config โดน 429 $hits ครั้ง"; fail=1; fi
+hits=$(flood_hits 80 DELETE /auth/line/link)
+if [[ "$hits" -gt 0 ]]; then echo "ok   DELETE /auth/line/link ถูก rate limit เมื่อ flood ($hits/80)"; else echo "FAIL DELETE /auth/line/link ไม่ถูก rate limit"; fail=1; fi
+hits=$(flood_hits 80 POST /auth/line/complete)
+if [[ "$hits" -gt 0 ]]; then echo "ok   POST /auth/line/complete ถูก rate limit เมื่อ flood ($hits/80)"; else echo "FAIL POST /auth/line/complete ไม่ถูก rate limit"; fail=1; fi
+# GET link ยังผ่านแม้โซน write กำลังเต็ม (ไม่ถูกนับ)
+expect "200 api GET /auth/line/link" "$API" GET /auth/line/link
 
 echo "── หลังสลับ authority ──"
 sed -i 's/^set \$platform_pool dormi_api_pool;/set $platform_pool dormi_admin_pool;/' "$WORK/snippets/platform-authority.conf"
