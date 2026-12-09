@@ -363,3 +363,68 @@ groups:
           summary: 'DB connection ใกล้เต็ม: ใช้ {{ humanizePercentage $values.B.Value }} ของเพดาน'
           description: 'จำนวน connection ฐานข้อมูลเกิน 80% ของ max_connections — เต็มแล้วแอปจะต่อ DB ไม่ได้ · ตรวจ connection ค้าง/จำนวน replica api ที่เพิ่มขึ้น'
         labels: { severity: warning, team: dormi }
+
+  # ───────────────────────── LINE Login ─────────────────────────
+  # metric dormi_line_login_failures_total{reason} จาก backend (R7) · ช่วง LINE ปิด (ยังไม่ตั้ง env) ไม่มีการนับ จึงไม่ดัง
+  # ไม่มี alert "LINE ปิดทั้งที่ควรเปิด": backend ไม่มี metric สถานะ config · ถ้าต้องการ ให้ทำ Synthetic check ตรวจ GET /auth/line/config ว่า body มี "enabled":true (ดู synthetic-checks.md)
+  - orgId: 1
+    name: dormi-line-login
+    folder: Dormi
+    interval: 1m
+    rules:
+      - uid: dormi-line-system-fail
+        title: LINE Login ล้มเหลวจากฝั่งระบบ/ตั้งค่า
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: grafanacloud-prom
+            model:
+              refId: A
+              datasource: { type: prometheus, uid: grafanacloud-prom }
+              # reason ที่คนนอกทำให้เกิดเองไม่ได้ (secret/channel/callback ผิด, LINE ล่ม, ระบบเราพัง) — ตรงกับ LINE_PAGE_REASONS ใน backend
+              # ไม่นับ cancelled/expired/busy (ผู้ใช้/ทราฟฟิกทำเอง) · round() กัน increase() ประมาณค่าเป็นเศษ · ดังเมื่อ >= 2 ครั้งใน 10 นาที (กัน LINE สะดุดครั้งเดียว)
+              # backend ตั้ง series ค่า 0 ตั้งแต่ boot จึงเห็นครั้งแรกหลัง restart · ช่วง LINE ปิด (ยังไม่ตั้ง env) ไม่มีการนับ = ไม่ดัง
+              expr: 'round(sum(increase(dormi_line_login_failures_total{reason=~"token_http|verify_http|network|bad_body|no_sub|internal"}[10m])))'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - { refId: B, datasourceUid: __expr__, relativeTimeRange: { from: 0, to: 0 }, model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN }, datasource: { type: __expr__, uid: __expr__ } } }
+          - { refId: C, datasourceUid: __expr__, relativeTimeRange: { from: 0, to: 0 }, model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [1] }, operator: { type: and }, query: { params: [C] }, reducer: { type: last, params: [] }, type: query }], datasource: { type: __expr__, uid: __expr__ } } }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: 'LINE Login ล้มเหลวจากฝั่งระบบ {{ humanize $values.B.Value }} ครั้งใน 10 นาที'
+          description: 'ลูกค้าเข้า/สมัครด้วย LINE ไม่ได้ ไม่ใช่ความผิดของผู้ใช้ · ดูป้ายแยกสาเหตุ reason ใน Explore: token_http/verify_http = ตั้งค่าผิดหรือ LINE ปฏิเสธ (ดู status= ใน log: 400/401 = channel ID/secret/callback ผิด, 5xx = LINE ล่ม) · network = LINE ล่มหรือหมดเวลา · bad_body/no_sub = LINE ตอบผิดรูปแบบ · internal = ระบบเราพัง ดู log ของ container api · ขั้นแรก: ปิด LINE ฉุกเฉินได้โดยลบ env LINE 3 ตัวแล้ว restart api (ผู้ใช้ LINE ทุกคนเข้าด้วยอีเมล/เบอร์ได้)'
+        labels: { severity: critical, team: dormi }
+
+      - uid: dormi-line-fail-ratio
+        title: LINE Login ล้มเหลวเป็นสัดส่วนสูง
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: grafanacloud-prom
+            model:
+              refId: A
+              datasource: { type: prometheus, uid: grafanacloud-prom }
+              # สัดส่วนครั้งที่ล้ม (ระบบ + reason ที่ผู้ใช้ทำเองได้) ต่อจำนวนครั้งที่ LINE เรียก callback กลับมาใน 30 นาที · ขั้นต่ำ 10 callback (กันเตือนผิดตอนคนใช้น้อย)
+              # ไม่มี counter ฝั่ง "สำเร็จ" จึงใช้ dormi_http_requests_total ของ route /auth/line/callback เป็นตัวหาร (label route = route template)
+              # ไม่นับ cancelled/expired/busy · ตัวเลขนับรวมความล้มที่ start ด้วย (internal) จึงหยาบเล็กน้อย — เป็นเกณฑ์เตือนแนวโน้ม ไม่ใช่ SLA
+              # reason กลุ่ม provider_error/bad_code/bad_token/no_id_token ผู้ใช้ทำเองได้ (แก้ URL/ยิง callback เอง) แต่ถ้าพุ่งเป็นสัดส่วนใหญ่ = PKCE/nonce/redirect_uri ของเราพัง หรือ LINE ล่ม
+              expr: '(sum(increase(dormi_line_login_failures_total{reason=~"token_http|verify_http|network|bad_body|no_sub|internal|provider_error|bad_code|bad_token|no_id_token"}[30m])) / sum(increase(dormi_http_requests_total{route=~".*/auth/line/callback"}[30m]))) and (sum(increase(dormi_http_requests_total{route=~".*/auth/line/callback"}[30m])) >= 10)'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - { refId: B, datasourceUid: __expr__, relativeTimeRange: { from: 0, to: 0 }, model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN }, datasource: { type: __expr__, uid: __expr__ } } }
+          - { refId: C, datasourceUid: __expr__, relativeTimeRange: { from: 0, to: 0 }, model: { refId: C, type: threshold, expression: B, conditions: [{ evaluator: { type: gt, params: [0.3] }, operator: { type: and }, query: { params: [C] }, reducer: { type: last, params: [] }, type: query }], datasource: { type: __expr__, uid: __expr__ } } }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: 'LINE Login ล้มเหลว {{ humanizePercentage $values.B.Value }} ของ callback ใน 30 นาที'
+          description: 'สัดส่วนครั้งที่ล็อกอิน/สมัครด้วย LINE ไม่สำเร็จเกิน 30% (ขั้นต่ำ 10 callback) — ดู reason ใน Explore (dormi_line_login_failures_total) · bad_code/bad_token/no_id_token พุ่งพร้อมกัน = PKCE/nonce/redirect_uri หรือ scope ของเราผิด (เช็กว่าเพิ่ง deploy อะไร) · provider_error พุ่ง = LINE ล่มหรือผู้ใช้กดยกเลิกจำนวนมาก'
+        labels: { severity: warning, team: dormi }

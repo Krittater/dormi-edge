@@ -8,6 +8,8 @@ dormi_job_runs_total
 dormi_job_last_run_timestamp_seconds
 dormi_job_info                     # {job, what, schedule} = 1 ต่องาน (backend feat/job-history-metrics) — ตารางงานเบื้องหลัง join เอา "ทำอะไร/รันเมื่อ"
 dormi_job_last_success_timestamp_seconds
+dormi_timezone_ok                  # gauge 1 = เวลา UTC ปกติ (backend F6 boot check) — alert dormi-timezone ใช้อยู่แล้วบน main
+dormi_line_login_failures_total   # {reason} (backend R7: LINE Login ล้มเหลวแยกสาเหตุ · branch feat/line-login) — alert LINE
 
 # scrape ของ Alloy (Task 5)
 up
