@@ -397,7 +397,7 @@ groups:
         for: 0s
         annotations:
           summary: 'LINE Login ล้มเหลวจากฝั่งระบบ {{ humanize $values.B.Value }} ครั้งใน 10 นาที'
-          description: 'ลูกค้าเข้า/สมัครด้วย LINE ไม่ได้ ไม่ใช่ความผิดของผู้ใช้ · ดูป้ายแยกสาเหตุ reason ใน Explore: token_http/verify_http = ตั้งค่าผิดหรือ LINE ปฏิเสธ (ดู status= ใน log: 400/401 = channel ID/secret/callback ผิด, 5xx = LINE ล่ม) · network = LINE ล่มหรือหมดเวลา · bad_body/no_sub = LINE ตอบผิดรูปแบบ · internal = ระบบเราพัง ดู log ของ container api · ขั้นแรก: ปิด LINE ฉุกเฉินได้โดยลบ env LINE 3 ตัวแล้ว restart api (ผู้ใช้ LINE ทุกคนเข้าด้วยอีเมล/เบอร์ได้)'
+          description: 'ลูกค้าเข้า/สมัครด้วย LINE ไม่ได้ ไม่ใช่ความผิดของผู้ใช้ · ดูป้ายแยกสาเหตุ reason ใน Explore: token_http/verify_http = ตั้งค่าผิดหรือ LINE ปฏิเสธ (ดู status= ใน log: 400/401 = channel ID/secret/callback ผิด, 5xx = LINE ล่ม) · network = LINE ล่มหรือหมดเวลา · bad_body/no_sub = LINE ตอบผิดรูปแบบ · internal = ระบบเราพัง ดู log ของ container api · ขั้นแรก: ปิด LINE ฉุกเฉินได้โดยลบ env LINE 3 ตัวใน .env.production แล้ว recreate api ตามคำสั่งใน deploy-runbook (หัวข้อ "กติกาใหม่ D90/D91": --env-file .env.production + --no-deps + export APP_VERSION · ห้าม recreate postgres) แล้วผู้ใช้ LINE ทุกคนเข้าด้วยอีเมล/เบอร์ได้'
         labels: { severity: critical, team: dormi }
 
       - uid: dormi-line-fail-ratio

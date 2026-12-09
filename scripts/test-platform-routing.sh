@@ -145,6 +145,14 @@ hits=$(flood_hits 80 DELETE /auth/line/link)
 if [[ "$hits" -gt 0 ]]; then echo "ok   DELETE /auth/line/link ถูก rate limit เมื่อ flood ($hits/80)"; else echo "FAIL DELETE /auth/line/link ไม่ถูก rate limit"; fail=1; fi
 hits=$(flood_hits 80 POST /auth/line/complete)
 if [[ "$hits" -gt 0 ]]; then echo "ok   POST /auth/line/complete ถูก rate limit เมื่อ flood ($hits/80)"; else echo "FAIL POST /auth/line/complete ไม่ถูก rate limit"; fail=1; fi
+hits=$(flood_hits 80 POST /auth/line/signup)
+if [[ "$hits" -gt 0 ]]; then echo "ok   POST /auth/line/signup ถูก rate limit เมื่อ flood ($hits/80)"; else echo "FAIL POST /auth/line/signup ไม่ถูก rate limit"; fail=1; fi
+hits=$(flood_hits 80 POST /auth/line/link/start)
+if [[ "$hits" -gt 0 ]]; then echo "ok   POST /auth/line/link/start ถูก rate limit เมื่อ flood ($hits/80)"; else echo "FAIL POST /auth/line/link/start ไม่ถูก rate limit"; fail=1; fi
+# GET signup (หน้าแบบฟอร์ม) ต้องถูก proxy และไม่ถูกนับ
+expect "200 api GET /auth/line/signup" "$API" GET /auth/line/signup
+hits=$(flood_hits 40 GET /auth/line/signup)
+if [[ "$hits" -eq 0 ]]; then echo "ok   GET /auth/line/signup 40 ครั้งติดไม่โดน 429"; else echo "FAIL GET /auth/line/signup โดน 429 $hits ครั้ง (ต้องไม่ถูกนับ)"; fail=1; fi
 # GET link ยังผ่านแม้โซน write กำลังเต็ม (ไม่ถูกนับ)
 expect "200 api GET /auth/line/link" "$API" GET /auth/line/link
 
