@@ -459,5 +459,5 @@ groups:
         for: 5m
         annotations:
           summary: 'แจ้งเตือนค้างส่งนานเกิน 10 นาที: ค้างนานสุด {{ humanize $values.B.Value }} วินาที'
-          description: 'มีการแจ้งเตือนที่บันทึกแล้วแต่ยังส่งถึงผู้ใช้ไม่ได้เกิน 10 นาที (ผู้ใช้จะไม่เห็นการแจ้งเตือนจนกว่าจะส่งได้) · ตรวจว่า queue worker ของ container api ทำงานอยู่ และ Redis ยังติดต่อได้ · ดูแถว "งานเบื้องหลัง" ใน dashboard Dormi ภาพรวม'
+          description: 'มีการแจ้งเตือนที่บันทึกแล้วแต่ยังส่งถึงผู้ใช้ไม่ได้เกิน 10 นาที (ผู้ใช้จะไม่เห็นการแจ้งเตือนจนกว่าจะส่งได้) · ตรวจว่า queue worker ของ container scheduler (dormi-scheduler) ทำงานอยู่ และ Redis ยังติดต่อได้ · ดูแถว "งานเบื้องหลัง" ใน dashboard Dormi ภาพรวม'
         labels: { severity: warning, team: dormi }
