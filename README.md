@@ -21,6 +21,7 @@ internet → :80/:443 → edge (ตัวนี้) ──→ dormi-api:3000   (
 | `docker-entrypoint.d/20-reload-nginx-on-cert-change.sh` | เฝ้าไฟล์ cert → reload nginx อัตโนมัติเมื่อต่ออายุ |
 | `nginx/nginx.conf` | main: tuning + JSON log + TLS + gzip + default guards + include projects |
 | `nginx/snippets/proxy_common.conf` | header/timeout มาตรฐานของ reverse proxy (include ต่อ location) |
+| `nginx/snippets/proxy_headers.conf` | เฉพาะ header + HTTP/1.1 ของ reverse proxy (`proxy_common.conf` include ไฟล์นี้) · location ที่ต้องตั้ง buffering/timeout เอง เช่น SSE include ไฟล์นี้ตรง ๆ |
 | `nginx/projects/10-dormi.conf` | vhost: dormi API (`dormi-api.`) |
 | `nginx/projects/20-admin-api.conf` | vhost: admin API (`admin-api.`) |
 | `nginx/projects/30-web.conf` | vhost: หน้าเว็บ (apex `dormi-linkandrent.com`) |
@@ -139,6 +140,7 @@ curl https://dormi-linkandrent.com/whoami              # ได้ "dormi-web"
 - **preflight ไม่นับ**: `OPTIONS` ได้ key ว่าง (`map $request_method $auth_rl_key`) → ไม่กินโควตา (1 การเรียกจริงจาก browser = OPTIONS + POST) และผ่านไป backend ตามปกติ
 - **CORS ของ response ที่ edge สร้างเอง** (429 จาก limit_req, 413 เกิน body size — เฉพาะ vhost API): ใส่ `Access-Control-Allow-Origin` (เฉพาะ origin ใน `map $cors_allow_origin` = `https://app.dormi-linkandrent.com`, `https://dormi-linkandrent.com` ตรงกับ `CORS_ORIGIN` ของ backend prod) + `Allow-Credentials: true` + `Vary: Origin` · origin อื่นไม่ได้ header · response ปกติที่ผ่าน proxy ไม่ถูกเติม (backend เป็นเจ้าของ) · เพิ่มโดเมนใน `CORS_ORIGIN` ของ backend → ต้องเพิ่มใน map นี้ด้วย
 - match แบบ `~*` (ไม่สนตัวพิมพ์) + `/?` ท้าย เพราะ Express จับ route แบบนั้น · เพิ่ม route สาธารณะใหม่ใต้ `/auth` → เพิ่มในรายการของ `10-dormi.conf`
+- **SSE แจ้งเตือน**: `GET /notifications/stream` (vhost API) มี location แยกใน `10-dormi.conf` — ปิด `proxy_buffering`/`gzip`, `proxy_read_timeout`/`proxy_send_timeout` 3600s (สายเปิดค้างได้สูงสุด 30 นาที, heartbeat 25 วิ), `limit_conn api_sse_conn 50` ต่อ IP (เกิน = 429 ผ่าน `@api_rate_limited`; ตั้งสูงเพราะ wifi หอพักใช้ IP เดียวกันหลายคน) · ไม่ include `proxy_common.conf` เพราะ nginx ห้ามประกาศ directive ซ้ำใน location เดียว จึงแยก header ไว้ที่ `snippets/proxy_headers.conf` · เพดานต่อผู้ใช้ 5 สายอยู่ที่ backend
 - **ขนาด body**: ค่าเริ่มต้น `client_max_body_size 2m` (`nginx.conf`) · เฉพาะ 3 route อัปโหลดใน `10-dormi.conf` ได้ 50m (ของเดิม): `/apartments/:id/payment-accounts/qr-scan`, `/apartments/:id/me/payment-slips`, `/apartments/:id/utility-meter-groups/:gid/cycles/:cid/document` · เพดานจริง = multer ใน backend (`FILE_MAX_SIZE_MB`, ค่าเริ่มต้น 10) · ค่า 2m นี้มีผลกับทุก vhost รวม admin-api และ landing ด้วย (เดิม 50m จาก `proxy_common.conf`; ทั้งสองไม่มี route อัปโหลด) · `limit_req_dry_run` ไม่ผ่อนค่า body size
 - route อัปโหลดใหม่ใน backend ที่ใช้ `FileInterceptor` → ต้องเพิ่มใน location อัปโหลดของ `10-dormi.conf` ไม่งั้นโดน **413** ที่ 2m
 
