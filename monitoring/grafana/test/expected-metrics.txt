@@ -38,3 +38,14 @@ pg_stat_statements_seconds_total
 probe_success
 probe_ssl_earliest_cert_expiry
 probe_duration_seconds
+
+# backend notifications ช่วง 2 (Redis + BullMQ + SSE · B1 metrics.ts) — dormi-notif-undelivered ใช้อยู่แล้ว
+dormi_notifications_recorded_total   # {type} จำนวนการแจ้งเตือนที่บันทึกลง DB
+dormi_queue_enqueue_total            # {queue,result=ok|error|timeout}
+dormi_queue_jobs_processed_total     # {queue,job,result=ok|error}
+dormi_queue_jobs                     # {queue,state=waiting|active|delayed|failed}
+dormi_notifications_swept_total      # จำนวนที่ sweep กู้คืนได้
+dormi_notifications_undelivered_oldest_seconds   # อายุ (วินาที) ของแจ้งเตือนที่ค้างส่งนานสุด
+dormi_sse_connections                # จำนวนสาย SSE ที่เปิดอยู่
+dormi_sse_events_total               # {kind=live|replay|dropped_invisible}
+dormi_redis_up                       # {role=producer|worker|subscriber|publisher} 1 = ติดต่อ Redis ได้
