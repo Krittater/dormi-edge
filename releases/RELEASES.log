@@ -79,3 +79,4 @@ v1.0.73 | 2026-12-06 13:17:20 | be=e82639f fe=1c84d78 | migration=AddInvoiceItem
 v1.0.74 | 2026-12-11 16:18:30 | be=53fdc2d fe=9c78153 | migration=AddInvoiceItemChargeType1796700000100 | scope=all | auto
 v1.0.75 | 2026-12-11 16:53:30 | be=487fd00 fe=e9f69e6 | migration=AddInvoiceItemChargeType1796700000100 | scope=all | auto
 v1.0.76 | 2026-12-12 04:39:33 | be=26b9d1d fe=1619bd5 | migration=CreateNotifications1796800000000 | scope=all | auto
+v1.0.77 | 2026-12-13 10:14:29 | be=3bc30eb fe=9cc06b6 | migration=CreateNotifications1796800000000 | scope=all | auto
